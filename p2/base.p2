@@ -4,7 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}{{ siteTitle|default:"Application" }}{% endblock %}</title>
+    {%- comment %}
+      Two stylesheets, and the order is the whole of it. The bundle is the vendored
+      framework and comes first; theme.css holds the handful of placement rules Pico
+      does not supply, and loads second so that it can adjust placement without a
+      !important to win an argument about order. A test asserts the ordering, because
+      swapping the two produces a page that still looks like Pico and loses only the
+      rules this theme owns, which is not something a rendered page admits.
+    {%- endcomment %}
     <link rel="stylesheet" href="/static/core/css/pico.min.css">
+    <link rel="stylesheet" href="/static/core/css/theme.css">
     {% block head %}{% endblock %}
   </head>
   <body class="{% block bodyclass %}{% endblock %}">

@@ -1,0 +1,63 @@
+/*
+  The theme's own rules, which are about placement and nothing else.
+
+  How an element looks is left entirely to the vendored bundle. Pico's premise is
+  that styling follows from the element itself, and a theme that restyles elements
+  underneath it takes up a specificity argument with a dependency it advances by
+  editing a lock file, which is an argument it loses quietly every time the bundle
+  is replaced.
+
+  What Pico does not supply is page layout. It ships no utility that puts a page in
+  the middle of a viewport, and its container widens with the window, so a form with
+  three controls inside one arrives as a sheet across the top of a desktop screen
+  rather than as the box the controls describe. Those two gaps are what this file
+  exists to close, and closing them is the only kind of rule that belongs here.
+
+  The base layout loads this file after the bundle, which is what lets a rule below
+  adjust placement with no !important to win an argument about order. A test asserts
+  that ordering, because nothing in a rendered page reveals that it went missing.
+*/
+
+/*
+  A page with nothing to navigate to.
+
+  The framework renders the sign-in page to a visitor who has no identity yet, for
+  whom every link the layout carries either returns here or is refused. The theme
+  therefore gives that page the form and nothing else: the body becomes a centring
+  column, and main is capped at a measure a form can fill. login.p2 asks for both
+  the class and the empty header and footer.
+
+  The viewport unit is written twice on purpose. A browser that counts its own
+  address bar as part of the viewport reports 100vh as taller than the visible
+  screen, which pushes a centred box below the fold by exactly the height of that
+  bar; the second declaration wins wherever the smaller-viewport unit is known, and
+  the first is what an older browser reads.
+*/
+.wa-login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/*
+  The cap is roughly how wide Pico's own inputs stand at their default size, which
+  is the width the sign-in box has always had: wide enough for a password field and
+  its label, narrow enough that it still reads as a box on a display three times as
+  wide. The percentage half is what a phone gets, where the container's own padding
+  keeps the gutters.
+*/
+.wa-login > main {
+  width: min(100%, 26rem);
+}
+
+/*
+  Pico gives every card a bottom margin because cards stack in a column of a page.
+  This one does not stack, and the margin is asymmetry in a page whose entire layout
+  is a centred box, so it goes away.
+*/
+.wa-login article {
+  margin-bottom: 0;
+}

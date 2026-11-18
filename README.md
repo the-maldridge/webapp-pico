@@ -3,8 +3,9 @@
 The [Pico CSS](https://picocss.com) theme for
 [`github.com/the-maldridge/webapp`](https://github.com/the-maldridge/webapp), as
 a separate module. It is the second worked example of a theme that lives outside
-the framework: templates, a vendored Pico bundle, and a `register.go`, and nothing
-else. The framework never imports it; an application imports it.
+the framework: templates, a vendored Pico bundle, one small stylesheet of its
+own, and a `register.go`. The framework never imports it; an application imports
+it.
 
 ## Use it
 
@@ -34,6 +35,7 @@ the login page, the error pages. Application templates that extend
 |---|---|
 | `p2/` | The theme's templates, embedded and mounted as `@core/…` |
 | `static/css/pico.min.css` | The vendored Pico bundle, committed |
+| `static/css/theme.css` | This module's own rules, for the placement Pico lacks |
 | `static/css/LICENSE.md` | Pico's MIT licence, so it travels with the binary |
 | `pico.lock` | The Pico release this vendors, with the digest of every file |
 | `internal/fetchpico` | The generator that advances the bundle, `-check` to verify offline |
@@ -49,10 +51,17 @@ An application can serve this theme under `Content-Security-Policy: script-src
 Pico styles elements rather than classes, so the templates are written the way
 Pico's own documentation writes them: `<article>` for a card, a `<nav>` holding
 two `<ul>` elements for the navigation bar, a `<label>` wrapping its `<input>` for
-a field, `aria-current="page"` for the active link. The only class the layout
-carries is `container`. A test asserts that every class the templates name is a
-class the bundle actually defines, because there is no stylesheet in this module
-for an invented one to live in.
+a field, `aria-current="page"` for the active link. A test asserts that every class
+the templates name is a class some stylesheet in this module defines.
+
+What Pico does not supply is page layout, and that is the only thing
+`static/css/theme.css` is for. It ships no utility that centres a page in the
+viewport, and its container widens with the window, so the sign-in form inside one
+arrives as a sheet across the top of a desktop rather than as a box. The file holds
+the rules that fix those two things and no rule that restyles a component: how an
+element looks stays the bundle's alone. The base layout loads it after the bundle,
+and a test asserts that ordering, since a theme that loaded its own rules first
+would lose them without anything in the rendered page admitting it.
 
 The bundle is committed rather than generated at build time, and that is
 deliberate: a library consumer's build must not need a network fetch or a

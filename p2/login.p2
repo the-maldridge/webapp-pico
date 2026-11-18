@@ -20,9 +20,24 @@
   thing a failure has to communicate is that it replaced what the user was
   doing, which is a job for the accessibility tree rather than for a background
   colour.
+
+  The page carries no navigation and no footer, which is the one place this theme
+  departs from its own layout, and the reason is that a visitor who has not signed
+  in has nothing to navigate to. Every section link the layout would render is a
+  page that sends them back here, and the sign-in control in the navigation bar
+  points at the page they are already reading, so the chrome would contribute a
+  second way to arrive where they already stand. The class on the body is what the
+  theme's own stylesheet centres the box in, and the empty blocks are what keep
+  Pico's container from stretching a three-control form across a desktop viewport.
 {% endcomment %}
 
 {% block title %}Sign in · {{ siteTitle|default:"Application" }}{% endblock %}
+
+{% block bodyclass %}wa-login{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block footer %}{% endblock %}
 
 {% block content %}
 <article>

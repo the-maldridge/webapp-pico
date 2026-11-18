@@ -24,6 +24,11 @@ const bundlePath = "static/css/pico.min.css"
 // licensePath is the bundle's own licence, which travels with it.
 const licensePath = "static/css/LICENSE.md"
 
+// ownStylesheetPath is the one stylesheet this theme writes for itself. It holds
+// the placement rules the vendored bundle does not supply, and the base layout
+// loads it behind the bundle so that placement is the only thing it can settle.
+const ownStylesheetPath = "static/css/theme.css"
+
 // lockPath is the committed record of which release the bundle is.
 const lockPath = "pico.lock"
 
@@ -170,24 +175,40 @@ func TestNoFrameworkCustomProperties(t *testing.T) {
 }
 
 // TestTemplateClassesAreStyled asserts that every class this theme's templates
-// name is a class the vendored bundle actually defines.
+// name is a class one of its stylesheets actually defines.
 //
 // For a class-based framework this assertion would be pointless, since a class is
 // a decoration and an undefined one is merely unstyled. Under Pico it is load
 // bearing in a sharper way: the theme's markup is selected by element and
 // attribute, so a class appearing in it is a deliberate departure from the
-// idiomatic element, and a class the bundle does not know is a name the theme
-// invented. Naming one is how a theme quietly ends up owning a stylesheet of its
-// own, which this module has none of by design.
+// idiomatic element, and a class no stylesheet knows is a name the theme invented
+// and then forgot to write down. The set checked against is therefore the union of
+// the vendored bundle and the one stylesheet this module owns, and a class counted
+// is one that appears either in a class attribute or in a bodyclass block, which is
+// how a page names a class the layout puts on the <body>.
 func TestTemplateClassesAreStyled(t *testing.T) {
-	bundle, err := os.ReadFile(bundlePath)
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
+	defined := styledClasses(t)
 
 	quoted := regexp.MustCompile(`class="([^"]*)"`)
+	bodyClass := regexp.MustCompile(`(?s)\{%-?\s*block\s+bodyclass\s*-?%\}(.*?)\{%-?\s*endblock\s*-?%\}`)
 	found := 0
-	err = fs.WalkDir(pico.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+	check := func(p, value string) {
+		// A class attribute whose value was computed by the template
+		// engine cannot be checked against a stylesheet, and an
+		// application supplies it, not this theme.
+		if strings.ContainsAny(value, "{}") {
+			return
+		}
+		for _, name := range strings.Fields(value) {
+			found++
+			if !strings.Contains(defined, "."+name) {
+				t.Errorf("%s names class %q, which neither %s nor any stylesheet in this module "+
+					"defines, so it is a class nothing styles",
+					p, name, bundlePath)
+			}
+		}
+	}
+	err := fs.WalkDir(pico.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -199,20 +220,10 @@ func TestTemplateClassesAreStyled(t *testing.T) {
 			return err
 		}
 		for _, m := range quoted.FindAllStringSubmatch(string(src), -1) {
-			// A class attribute whose value was computed by the template
-			// engine cannot be checked against a stylesheet, and an
-			// application supplies it, not this theme.
-			if strings.ContainsAny(m[1], "{}") {
-				continue
-			}
-			for _, name := range strings.Fields(m[1]) {
-				found++
-				if !strings.Contains(string(bundle), "."+name) {
-					t.Errorf("%s names class %q, which %s does not define; this theme has no CSS of "+
-						"its own, so an unknown class is a class nothing styles",
-						p, name, bundlePath)
-				}
-			}
+			check(p, m[1])
+		}
+		for _, m := range bodyClass.FindAllStringSubmatch(string(src), -1) {
+			check(p, m[1])
 		}
 		return nil
 	})
@@ -224,6 +235,87 @@ func TestTemplateClassesAreStyled(t *testing.T) {
 	// keep the check from silently becoming nothing.
 	if found == 0 {
 		t.Error("no class attributes found in the templates; either the check or the templates changed")
+	}
+}
+
+// styledClasses returns the concatenated text of every stylesheet in the theme's
+// asset tree, which is what a class named in a template has to appear in to be
+// styled: the vendored bundle plus the one stylesheet this module writes itself.
+func styledClasses(t *testing.T) string {
+	t.Helper()
+
+	var defined strings.Builder
+	err := fs.WalkDir(pico.Static(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || filepath.Ext(p) != ".css" {
+			return nil
+		}
+		src, err := fs.ReadFile(pico.Static(), p)
+		if err != nil {
+			return err
+		}
+		defined.Write(src)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WalkDir: %v", err)
+	}
+	// An asset tree with no stylesheet would make every class below undefined, and
+	// say so in a way that reads like a template problem rather than a missing file.
+	if defined.Len() == 0 {
+		t.Fatal("the theme's asset tree contains no stylesheet to check classes against")
+	}
+	return defined.String()
+}
+
+// TestOwnStylesheetLoadsAfterBundle asserts the base layout loads this module's own
+// stylesheet behind the vendored bundle.
+//
+// Cascade order is the entire reason the theme can place a page without restyling a
+// component: loaded first, its own rules arrive under the bundle's and every one of
+// them loses, which costs exactly the layout the file exists to add and nothing
+// else. A page that lost it still renders, still looks like Pico, and reports
+// nothing, so the ordering is asserted on the two link tags rather than trusted.
+func TestOwnStylesheetLoadsAfterBundle(t *testing.T) {
+	src, err := fs.ReadFile(pico.FS(), "base.p2")
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+
+	var order []string
+	for _, m := range regexp.MustCompile(`(?s)<link\b[^>]*href="([^"]*)"`).FindAllStringSubmatch(string(src), -1) {
+		order = append(order, m[1])
+	}
+
+	bundle := webapp.StaticRoot + "/" + strings.TrimPrefix(bundlePath, "static/")
+	own := webapp.StaticRoot + "/" + strings.TrimPrefix(ownStylesheetPath, "static/")
+	bundleAt, ownAt := -1, -1
+	for i, href := range order {
+		if href == bundle {
+			bundleAt = i
+		}
+		if href == own {
+			ownAt = i
+		}
+	}
+	if bundleAt < 0 {
+		t.Fatalf("base.p2 loads no %s; the stylesheets it loads are %v", bundle, order)
+	}
+	if ownAt < 0 {
+		t.Errorf("base.p2 loads no %s, which is where this module's own rules would come from", own)
+	}
+	if ownAt >= 0 && ownAt < bundleAt {
+		t.Errorf("base.p2 loads %s at position %d, before %s at %d; the bundle would win every rule the "+
+			"theme owns", own, ownAt, bundle, bundleAt)
+	}
+
+	// The file the layout promises has to be the file the asset tree carries, and
+	// the framework's startup check reads the same link, so this is the same
+	// assertion the application would otherwise make by refusing to boot.
+	if _, err := fs.Stat(pico.Static(), strings.TrimPrefix(ownStylesheetPath, "static/")); err != nil {
+		t.Errorf("%s is linked by base.p2 but is not in the asset tree: %v", ownStylesheetPath, err)
 	}
 }
 

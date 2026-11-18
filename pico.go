@@ -10,7 +10,9 @@ a block `<input>` is a form field, and `aria-current="page"` on a link is the
 active state. There is almost nothing to opt into, which means markup borrowed
 from another framework's idiom does not merely look wrong, it selects nothing at
 all. So this package owns its templates outright, writes them the way Pico's own
-documentation writes them, and vendors only the stylesheet.
+documentation writes them, vendors the stylesheet rather than linking a CDN's copy
+of it, and writes rules of its own only for the page placement Pico does not
+supply.
 
 The stylesheet is committed rather than fetched at build time. The framework's
 default alternative theme grew that way the hard way: it vendored its bundle with
@@ -57,8 +59,9 @@ func FS() fs.FS {
 	return sub
 }
 
-// Static returns the vendored Pico bundle, served by the core under its static
-// root so the base layout can link it the way any theme's base layout does.
+// Static returns the theme's stylesheets: the vendored Pico bundle and the one
+// file this module writes itself. The core serves them under its static root so the
+// base layout can link them the way any theme's base layout does.
 func Static() fs.FS {
 	sub, err := fs.Sub(embeddedStatic, "static")
 	if err != nil {
