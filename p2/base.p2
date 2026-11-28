@@ -42,6 +42,21 @@
     </header>
 
     <main class="container">
+      {%- comment %}
+        The flash: a one-time notice the framework hands over on the page after a
+        redirect, and takes whether or not this layout prints it, so leaving it out
+        loses the message rather than delaying it.
+
+        It is an article, Pico's card, with no class and no rule of this theme's
+        own, because Pico has no alert component and colouring one here would be
+        restyling a component, which theme.css does not do. The kind is said in
+        words instead: a word reads the same in both colour schemes and to a
+        reader who cannot tell the colours apart. An error or a warning is
+        role="alert", so a screen reader interrupts with it; the other two are
+        role="status" and wait their turn. The message is escaped like every other
+        value, because it is often built from what a user typed.
+      {%- endcomment %}
+      {% if flash %}<article role="{% if flash.Kind == "error" or flash.Kind == "warning" %}alert{% else %}status{% endif %}"><strong>{{ flash.Kind|capfirst }}:</strong> {{ flash.Message }}</article>{% endif %}
       {% block content %}{% endblock %}
     </main>
 
