@@ -53,7 +53,7 @@
     {{ csrfInput }}
 
     <label for="wa-username">
-      Username
+      {{ usernameLabel|default:"Username" }}
       <input
         type="text"
         id="wa-username"
@@ -79,5 +79,13 @@
 
     <button type="submit">Sign in</button>
   </form>
+
+  {% for p in signInProviders %}
+  <p><a role="button" class="secondary outline" href="{{ p.Href }}">{{ p.Label }}</a></p>
+  {% endfor %}
+
+  {% for l in signInLinks %}
+  <p><a href="{{ l.Href }}">{{ l.Label }}</a></p>
+  {% endfor %}
 </article>
 {% endblock %}
